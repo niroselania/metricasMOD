@@ -1,24 +1,20 @@
 # Ventas · Centro de control (v3.2.0)
 
-## Novedades v3.2.0: subir la planilla desde Telegram
-Mandale el `.xlsx` (o `.xlsm`) al bot **como archivo** (clip > Archivo, no como foto) y lo carga igual que el botón
-de la web: cada mes que trae reemplaza al guardado y los demás se conservan. Al terminar te responde con el resumen
-del último mes y avisa al resto de los chats suscriptos (`/avisos`).
-- **Quién puede subir**: por defecto, los **chats privados** que estén en `TELEGRAM_ALLOWED_CHATS`. En un grupo nadie
-  sube. Para habilitar otros casos cargá `TELEGRAM_UPLOAD_CHATS` (ids de chat o de persona, separados por coma);
-  cuando esa variable tiene valores, manda ella (ej. `TELEGRAM_UPLOAD_CHATS=123456789` permite a esa persona subir
-  también desde un grupo autorizado). Si alguien sin permiso manda un archivo, el bot le muestra su id para que
-  se lo pase al administrador.
-- El código de carga (`UPLOAD_TOKEN`) no se pide por Telegram: el control es el id de chat/persona.
-- **Límite de 20 MB**: es el máximo que Telegram deja bajar a un bot. Si la planilla pesa más, usá la web
-  (el bot lo avisa). `/subir` explica el paso a paso desde el chat.
-- Cambios técnicos: `telegram_bot.py` (archivos recibidos) y `server.py` (la carga quedó en una función
-  compartida entre la web y el bot). `index.html` no cambió.
+## Novedades v3.2.0
+- **Vista anual (año fiscal mayo–abril, ej. FY27 = may 2026 – abr 2027)** debajo del gráfico mensual: lo mismo que la
+  vista del mes pero mes a mes, comparando contra **Budget** y **FCT**.
+  - Tarjetas: venta acumulada del año, % vs Budget a la fecha, % vs FCT a la fecha (en $ y U) y cierre estimado
+    (meses cerrados + mes en curso proyectado + FCT de los meses que faltan) contra Budget y FCT anual.
+  - Gráfico: acumulado real vs curvas acumuladas de Budget y FCT, proyección al cierre del año y venta de cada mes
+    con su marca de Budget (violeta) y FCT (ámbar).
+  - Alcance anual por canal: venta del año sobre Budget anual, con marca blanca = Budget a la fecha.
+- **Budget**: se lee de la hoja resumen de cada mes (filas "TOTAL - <CANAL>"), de las columnas cuyo encabezado empieza
+  con BUDGET, BGT, PPTO o PRESUPUESTO; si además dice "(U)" o "UNID" son unidades (ej. `BUDGET ($)` y `BUDGET (U)`).
+- Las hojas resumen de meses **sin ventas todavía** (ej. DIC a ABR) también se leen, para tener el plan completo del año.
+- Alertas por canal debajo de los círculos, con mensaje para todos los canales; nuevo orden de círculos.
 
-Para actualizar: reemplazá `server.py`, `telegram_bot.py`, `docker-compose.yml` y `README.md` en GitHub y hacé
-**Pull and redeploy**. (Opcional) cargá `TELEGRAM_UPLOAD_CHATS` en Portainer > Environment variables.
-
-## Novedades v3.1.0
+Para actualizar: reemplazá `index.html`, `ventas_processor.py`, `server.py`, `docker-compose.yml` y `README.md` y hacé
+**Pull and redeploy**. Después volvé a subir la planilla para que se carguen el Budget y el plan anual.
 
 ## Novedades v3.1.0
 Solo cambia `index.html` (más `server.py` y `docker-compose.yml` por el número de versión). El login, los
@@ -97,7 +93,6 @@ Consultas:
 | `/dia` · `/dia 24/11` | Ventas del último día cargado o de un día puntual, por canal |
 | `/meses` | Meses cargados con su venta y alcance |
 | `/avisos` | Activa/desactiva el aviso de planilla nueva en ese chat |
-| `/subir` o enviar el `.xlsx` | Carga la planilla desde Telegram (ver novedades v3.2.0) |
 | `/id` | Id del chat (para autorizarlo) |
 
 Cada vez que se sube una planilla, el bot avisa a los chats configurados con el

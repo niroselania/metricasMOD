@@ -24,9 +24,6 @@ services:
       TELEGRAM_ALLOWED_CHATS: ${TELEGRAM_ALLOWED_CHATS:-}
       # Quién recibe el aviso de planilla nueva (vacío = los TELEGRAM_ALLOWED_CHATS)
       TELEGRAM_NOTIFY_CHATS: ${TELEGRAM_NOTIFY_CHATS:-}
-      # Quién puede SUBIR planillas por Telegram (ids de chat o de persona, separados por coma).
-      # Vacío = solo chats privados que estén en TELEGRAM_ALLOWED_CHATS.
-      TELEGRAM_UPLOAD_CHATS: ${TELEGRAM_UPLOAD_CHATS:-}
 
 volumes:
   ventas-data:

@@ -11,8 +11,6 @@ GET  /api/data        -> datos procesados de la última planilla (404 si nunca s
 POST /api/upload      -> cuerpo = archivo .xlsx (solo usuarios admin); encabezado X-Filename
 GET  /api/history     -> últimas cargas (fecha, archivo, meses)
 GET  /api/health      -> estado (detalle completo solo con sesión)
-
-Las planillas también se pueden subir por el bot de Telegram (ver telegram_bot.py).
 """
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -57,34 +55,6 @@ def read_json(path: Path, default=None):
         return json.loads(path.read_text(encoding="utf-8"))
     except (FileNotFoundError, ValueError):
         return default
-
-
-def ingest_planilla(tmp_path: Path, filename: str, who: str) -> dict:
-    """Procesa una planilla ya guardada en disco, la combina con los meses guardados y deja el historial.
-    Lo usan la web (POST /api/upload) y el bot de Telegram. Lanza una excepción si el formato no es válido."""
-    t0 = time.time()
-    with LOCK:
-        nuevo = build_payload(tmp_path, filename)
-        # Combina: los meses de la planilla nueva reemplazan a los guardados;
-        # los meses que no vienen en esta planilla se conservan.
-        previo = read_json(DATA_FILE, {}) or {}
-        meses = dict(previo.get("meses", {}))
-        for key, mes in previo.get("meses", {}).items():
-            mes.setdefault("archivo", previo.get("archivo", ""))
-            mes.setdefault("actualizado", previo.get("actualizado", ""))
-        meses.update(nuevo["meses"])
-        payload = {"archivo": nuevo["archivo"], "actualizado": nuevo["actualizado"],
-                   "mesesActualizados": sorted(nuevo["meses"]), "meses": dict(sorted(meses.items()))}
-        write_json_atomic(DATA_FILE, payload)
-        hid = time.strftime("%Y%m%d-%H%M%S")
-        write_json_atomic(HISTORY_DIR / f"{hid}.json", payload)
-        index = [{"id": hid, "archivo": filename, "actualizado": payload["actualizado"],
-                  "meses": payload["mesesActualizados"]}] + read_json(HISTORY_INDEX, [])
-        for old in index[HISTORY_MAX:]:
-            (HISTORY_DIR / f"{old['id']}.json").unlink(missing_ok=True)
-        write_json_atomic(HISTORY_INDEX, index[:HISTORY_MAX])
-    print(f"[{who}] Planilla '{filename}' procesada en {time.time() - t0:.1f}s: actualizó {payload['mesesActualizados']}", flush=True)
-    return payload
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -237,7 +207,32 @@ class Handler(BaseHTTPRequestHandler):
                 remaining -= len(chunk)
             tmp_path = Path(tmp.name)
         try:
-            payload = ingest_planilla(tmp_path, filename, user)
+            t0 = time.time()
+            with LOCK:
+                nuevo = build_payload(tmp_path, filename)
+                # Combina: los meses de la planilla nueva reemplazan a los guardados;
+                # los meses que no vienen en esta planilla se conservan.
+                previo = read_json(DATA_FILE, {}) or {}
+                meses = dict(previo.get("meses", {}))
+                for key, mes in previo.get("meses", {}).items():
+                    mes.setdefault("archivo", previo.get("archivo", ""))
+                    mes.setdefault("actualizado", previo.get("actualizado", ""))
+                meses.update(nuevo["meses"])
+                # Plan anual (FCT y Budget por mes): lo nuevo reemplaza, el resto se conserva.
+                plan = dict(previo.get("plan", {}))
+                plan.update(nuevo.get("plan", {}))
+                payload = {"archivo": nuevo["archivo"], "actualizado": nuevo["actualizado"],
+                           "mesesActualizados": sorted(nuevo["meses"]), "meses": dict(sorted(meses.items())),
+                           "plan": dict(sorted(plan.items()))}
+                write_json_atomic(DATA_FILE, payload)
+                hid = time.strftime("%Y%m%d-%H%M%S")
+                write_json_atomic(HISTORY_DIR / f"{hid}.json", payload)
+                index = [{"id": hid, "archivo": filename, "actualizado": payload["actualizado"],
+                          "meses": payload["mesesActualizados"]}] + read_json(HISTORY_INDEX, [])
+                for old in index[HISTORY_MAX:]:
+                    (HISTORY_DIR / f"{old['id']}.json").unlink(missing_ok=True)
+                write_json_atomic(HISTORY_INDEX, index[:HISTORY_MAX])
+            print(f"[{user}] Planilla '{filename}' procesada en {time.time() - t0:.1f}s: actualizó {payload['mesesActualizados']}", flush=True)
             if TELEGRAM_BOT:
                 TELEGRAM_BOT.notify_update(payload)
             self._json(200, payload)
@@ -257,7 +252,7 @@ def main():
         print(f"Acceso con usuario: {len(AUTH.users)} usuario(s) · pueden subir planillas: {', '.join(admins)}", flush=True)
     else:
         print("ATENCIÓN: no hay usuarios (DASH_USERS vacío). Nadie puede ingresar hasta cargarlos en Portainer.", flush=True)
-    TELEGRAM_BOT = start_bot(DATA_FILE, DATA_DIR, ingest=ingest_planilla)
+    TELEGRAM_BOT = start_bot(DATA_FILE, DATA_DIR)
     if TELEGRAM_BOT is None:
         print("Bot de Telegram DESACTIVADO: falta TELEGRAM_BOT_TOKEN (Portainer > Stack > Environment variables).", flush=True)
     port = int(os.environ.get("PORT", "8000"))
