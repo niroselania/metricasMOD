@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="es">
 <head>
-<meta charset="utf-8">
+<meta charset="utf-8"><meta name="MSRAI_Label_dbd012e0-e600-4c3e-83b7-7d3141c15efc_AI_Disclosure" content="Made with AI">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#140d09">
 <meta name="robots" content="noindex">
@@ -161,7 +161,7 @@ footer{color:var(--dim);font-size:11.5px;text-align:center;padding:4px 0 8px}
 .nav:focus-visible,.chip:focus-visible,.cta:focus-visible,.icon-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .up{color:var(--green)}.dn{color:var(--red)}.dim{color:var(--dim)}
 .stale{color:var(--amber);font-weight:600}
-.alerts{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:18px}
+.alerts{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
 .alerts:empty{display:none}
 .al{display:flex;gap:9px;align-items:flex-start;padding:10px 15px;border-radius:16px;font-size:13px;line-height:1.4;color:var(--ink)}
 .al i{font-style:normal;font-weight:700}
@@ -255,8 +255,8 @@ svg text{font-family:var(--font)}
   <div class="glass notice" id="msg"></div>
   <div class="upd" id="upd"></div>
   <div id="content">
-  <section class="alerts" id="alerts" aria-label="Alertas"></section>
   <section class="donuts" id="donuts"></section>
+  <section class="alerts" id="alerts" aria-label="Alertas"></section>
   <section class="fc" id="fc"></section>
   <section class="kpis" id="kpis" style="margin-top:18px"></section>
   <section class="row" style="margin-top:18px">
@@ -411,13 +411,13 @@ function render(){
  $("donuts").innerHTML=`
  <div class="glass dcard lift"><h3>Alcance ($)</h3>${ring(a.alc,colorOf(a.alc,e,closed),pct(a.alc),"de FCT ($)",200,18,closed?null:e)}
   <div class="dfoot">Venta <b>${short(a.venta)}</b> · FCT <b>${short(a.fct)}</b></div><span class="badge ${s$[0]}">${s$[1]}</span></div>
+ <div class="glass dcard lift"><h3>Alcance (U)</h3>${ring(a.alcU,colorOf(a.alcU,e,closed),pct(a.alcU),"de FCT (U)",200,18,closed?null:e)}
+  <div class="dfoot">Unidades <b>${nf0.format(a.u)}</b> · FCT <b>${nf0.format(a.fctU)}</b></div><span class="badge ${sU[0]}">${sU[1]}</span></div>
  <div class="glass dcard lift"><h3>Alcance Días</h3>${ring(e,"url(#gAcc)",pct(e),closed?"mes completo":"días hábiles transcurridos")}
   <div class="dfoot">Día <b>${C.elapsed}</b> de <b>${M.days}</b> · faltan <b>${M.days-C.elapsed}</b> días</div><span class="badge ok" style="color:#ffb08a;background:rgba(255,106,61,.16);border-color:rgba(255,138,90,.45)">${closed?"Mes cerrado":"Referencia de ritmo"}</span></div>
  <div class="glass dcard lift"><h3>FCT (U)</h3>${segRing(fctSegs,nf0.format(a.fctU),"unidades objetivo")}
   <div class="dfoot">${L.length>1?"Reparto por canal":"Vendidas vs pendientes"} · faltan <b>${nf0.format(Math.max(0,a.fctU-a.u))}</b> U</div>
-  <div class="legend" style="justify-content:center;margin-top:8px">${fctSegs.filter(x=>x.n!=="Pendientes").map(x=>`<span style="--c:${x.c}">${esc(x.n)}</span>`).join("")}</div></div>
- <div class="glass dcard lift"><h3>Alcance (U)</h3>${ring(a.alcU,colorOf(a.alcU,e,closed),pct(a.alcU),"de FCT (U)",200,18,closed?null:e)}
-  <div class="dfoot">Unidades <b>${nf0.format(a.u)}</b> · FCT <b>${nf0.format(a.fctU)}</b></div><span class="badge ${sU[0]}">${sU[1]}</span></div>`;
+  <div class="legend" style="justify-content:center;margin-top:8px">${fctSegs.filter(x=>x.n!=="Pendientes").map(x=>`<span style="--c:${x.c}">${esc(x.n)}</span>`).join("")}</div></div>`;
  /* Pronóstico */
  const sP=status(a.pAlc,1,true),live=C.elapsed>0&&!closed,ratioNeed=a.avg>0?a.need/a.avg:0,wk=weekStats(a,C);
  const cpm=cmp&&cmp.pm&&cmp.pm.v?cmp.cur.v/cmp.pm.v-1:null,cpy=cmp&&cmp.py&&cmp.py.v?cmp.cur.v/cmp.py.v-1:null;
