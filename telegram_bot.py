@@ -9,13 +9,19 @@ Consultas:
   /dia [dd/mm]     ventas de un día por canal (por defecto, el último día con ventas)
   /meses           meses cargados
   /avisos          activar / desactivar el aviso cuando se sube una planilla
-  /id, /ayuda
+  /subir, /id, /ayuda
+
+Subir la planilla: mandar el .xlsx/.xlsm al bot como documento (adjuntar archivo).
+Se procesa igual que en la web. Telegram deja bajar archivos de hasta 20 MB.
 
 Variables de entorno:
   TELEGRAM_BOT_TOKEN      token que da @BotFather (obligatorio para activarlo)
   TELEGRAM_ALLOWED_CHATS  ids de chat permitidos separados por coma (recomendado)
   TELEGRAM_NOTIFY_CHATS   ids que reciben el aviso de planilla nueva
                           (si queda vacío se usan los TELEGRAM_ALLOWED_CHATS)
+  TELEGRAM_UPLOAD_CHATS   quién puede subir planillas: ids de chat o de persona.
+                          Si queda vacío: solo chats privados que estén en TELEGRAM_ALLOWED_CHATS
+                          (en un grupo nadie sube salvo que su id esté en esta lista).
 """
 from __future__ import annotations
 
@@ -24,6 +30,7 @@ import html
 import json
 import os
 import re
+import tempfile
 import threading
 import time
 import unicodedata
@@ -55,6 +62,7 @@ def plain(text: str) -> str:
 
 
 API_BASE = env("TELEGRAM_API_BASE", "https://api.telegram.org").rstrip("/")
+MAX_DOWNLOAD = 20 * 1024 * 1024  # límite de Telegram para que un bot baje archivos
 
 
 # ---------- formato ----------
@@ -317,14 +325,20 @@ HELP_TEXT = (
     "• /dia → ventas del último día · <code>/dia 24/11</code> → un día puntual\n"
     "• /meses → meses cargados\n"
     "• /avisos → activar o desactivar el aviso cuando se sube una planilla nueva\n"
+    "• /subir → cómo cargar la planilla desde acá (adjuntá el .xlsx como archivo)\n"
     "• /id → id de este chat"
 )
 
 
 class TelegramBot:
     def __init__(self, token: str, ventas: Ventas, allowed: set[int], notify: set[int], subs_file: Path,
-                 log: Callable[[str], None] = print):
+                 log: Callable[[str], None] = print, upload_chats: set[int] | None = None,
+                 ingest: Callable[[Path, str, str], dict] | None = None, data_dir: Path | None = None):
         self.token = token
+        self.upload_env = upload_chats or set()
+        self.ingest = ingest
+        self.data_dir = data_dir or subs_file.parent
+        self._upload_lock = threading.Lock()
         self.ventas = ventas
         self.allowed = allowed
         self.notify_env = notify
@@ -332,7 +346,8 @@ class TelegramBot:
         self.log = log
         self.offset = 0
         self.status: dict[str, Any] = {"enabled": True, "connected": False, "username": None, "lastError": None,
-                                       "allowedChats": len(allowed), "lastMessageAt": None, "lastNotify": None}
+                                       "allowedChats": len(allowed), "lastMessageAt": None, "lastNotify": None,
+                                       "uploadEnabled": ingest is not None, "lastUpload": None}
 
     # --- suscripciones (/avisos) ---
     def _subs(self) -> dict:
@@ -383,12 +398,13 @@ class TelegramBot:
             payload["allow_sending_without_reply"] = True
         self.call("sendMessage", payload)
 
-    def notify_update(self, payload: dict) -> None:
+    def notify_update(self, payload: dict, exclude: set[int] | None = None) -> None:
         """Avisa en segundo plano a los chats suscriptos que se subió una planilla."""
         def work():
-            targets = self.notify_targets()
+            targets = self.notify_targets() - (exclude or set())
             if not targets:
-                self.log("[telegram] planilla nueva, pero no hay chats para avisar (TELEGRAM_NOTIFY_CHATS / /avisos)")
+                if not exclude:
+                    self.log("[telegram] planilla nueva, pero no hay chats para avisar (TELEGRAM_NOTIFY_CHATS / /avisos)")
                 return
             text = self.ventas.aviso_actualizacion(payload)
             ok = 0
@@ -402,8 +418,86 @@ class TelegramBot:
             self.log(f"[telegram] aviso de planilla nueva enviado a {ok} chat(s)")
         threading.Thread(target=work, name="telegram-notify", daemon=True).start()
 
+    # --- subida de planillas ---
+    def can_upload(self, chat_id: int, user_id: int | None) -> bool:
+        if self.upload_env:
+            return chat_id in self.upload_env or (user_id in self.upload_env if user_id else False)
+        return bool(self.allowed) and chat_id > 0 and chat_id in self.allowed  # solo chats privados autorizados
+
+    def download_file(self, file_path: str, dest: Path) -> None:
+        url = f"{API_BASE}/file/bot{self.token}/{file_path}"
+        total = 0
+        with urllib.request.urlopen(url, timeout=120) as response, open(dest, "wb") as out:
+            while True:
+                chunk = response.read(1 << 20)
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > MAX_DOWNLOAD:
+                    raise RuntimeError("el archivo supera los 20 MB que Telegram deja bajar a un bot")
+                out.write(chunk)
+
+    def handle_document(self, message: dict) -> None:
+        chat_id = message["chat"]["id"]
+        user_id = (message.get("from") or {}).get("id")
+        reply_to = message.get("message_id")
+        doc = message["document"]
+        name = (doc.get("file_name") or "planilla.xlsx")[:200]
+        if self.allowed and chat_id not in self.allowed:
+            self.log(f"[telegram] archivo de chat no autorizado {chat_id}")
+            return self.send(chat_id, f"⛔ Este chat no está autorizado.\nPasale este id al administrador: <code>{chat_id}</code>")
+        self.status["lastMessageAt"] = int(time.time())
+        if self.ingest is None:
+            return self.send(chat_id, "La carga de planillas no está disponible en este servidor.", reply_to)
+        if not self.can_upload(chat_id, user_id):
+            self.log(f"[telegram] subida rechazada: chat {chat_id}, persona {user_id}")
+            return self.send(chat_id, "🔒 Este chat no tiene permiso para subir planillas.\n"
+                             f"Pedile al administrador que agregue este id a <code>TELEGRAM_UPLOAD_CHATS</code>: <code>{user_id or chat_id}</code>", reply_to)
+        if not name.lower().endswith((".xlsx", ".xlsm")):
+            return self.send(chat_id, "Solo puedo cargar planillas Excel (.xlsx o .xlsm).", reply_to)
+        size = int(doc.get("file_size") or 0)
+        if size > MAX_DOWNLOAD:
+            return self.send(chat_id, f"El archivo pesa {size / 1048576:.0f} MB y Telegram solo deja bajar hasta 20 MB a un bot. "
+                             "Subilo desde la web (botón <b>Subir planilla</b>).", reply_to)
+        if not self._upload_lock.acquire(blocking=False):
+            return self.send(chat_id, "⏳ Ya estoy procesando otra planilla. Probá de nuevo en un momento.", reply_to)
+        self.send(chat_id, f"📥 Recibí <b>{html.escape(name)}</b> ({size / 1048576:.1f} MB). Procesando… puede tardar unos segundos.", reply_to)
+        self.log(f"[telegram] planilla '{name}' recibida de chat {chat_id} (persona {user_id})")
+        threading.Thread(target=self._process_upload, args=(chat_id, user_id, reply_to, doc, name),
+                         name="telegram-upload", daemon=True).start()
+
+    def _process_upload(self, chat_id: int, user_id: int | None, reply_to: int | None, doc: dict, name: str) -> None:
+        tmp_path: Path | None = None
+        try:
+            t0 = time.time()
+            info = self.call("getFile", {"file_id": doc["file_id"]})
+            with tempfile.NamedTemporaryFile(suffix=".xlsx", dir=self.data_dir, delete=False) as tmp:
+                tmp_path = Path(tmp.name)
+            self.download_file(info["file_path"], tmp_path)
+            payload = self.ingest(tmp_path, name, f"telegram:{user_id or chat_id}")
+            self.status["lastUpload"] = {"at": int(time.time()), "chat": chat_id, "archivo": name}
+            self.send(chat_id, self.ventas.aviso_actualizacion(payload) + f"\n\n✅ Procesada en {time.time() - t0:.0f} s", reply_to)
+            self.notify_update(payload, exclude={chat_id})  # al resto de los chats; este ya recibió el resumen
+        except Exception as error:
+            text = str(error)
+            if "too big" in text.lower():
+                text = "el archivo supera los 20 MB que Telegram deja bajar a un bot. Subilo desde la web."
+            elif "zip" in text.lower() or "xml" in text.lower():
+                text = "el archivo no parece una planilla Excel válida (.xlsx). Revisá que no esté dañado o protegido."
+            self.log(f"[telegram] error procesando '{name}': {error}")
+            try:
+                self.send(chat_id, f"❌ No se pudo procesar la planilla: {html.escape(text)[:500]}", reply_to)
+            except Exception:
+                pass
+        finally:
+            if tmp_path:
+                tmp_path.unlink(missing_ok=True)
+            self._upload_lock.release()
+
     # --- lógica ---
     def handle(self, message: dict) -> None:
+        if message.get("document"):
+            return self.handle_document(message)
         chat_id = message["chat"]["id"]
         text = (message.get("text") or "").strip()
         if not text:
@@ -430,6 +524,15 @@ class TelegramBot:
             answer = self.ventas.meses()
         elif command == "/avisos":
             answer = self.toggle_avisos(chat_id)
+        elif command in ("/subir", "/planilla", "/upload"):
+            if self.ingest is None:
+                answer = "La carga de planillas no está disponible en este servidor."
+            elif self.can_upload(chat_id, (message.get("from") or {}).get("id")):
+                answer = ("📤 Mandame la planilla <b>.xlsx</b> como <b>archivo</b> (clip → Archivo, no como foto) y la cargo igual que la web.\n"
+                          "Cada mes que traiga reemplaza al guardado; los demás quedan como están. Máximo 20 MB.")
+            else:
+                answer = ("🔒 Este chat puede consultar pero no subir planillas.\n"
+                          f"Pedile al administrador que agregue este id a <code>TELEGRAM_UPLOAD_CHATS</code>: <code>{(message.get('from') or {}).get('id') or chat_id}</code>")
         elif command:
             answer = "No conozco ese comando. Mirá /ayuda."
         else:
@@ -458,6 +561,7 @@ class TelegramBot:
                             {"command": "dia", "description": "Ventas de un día (ej. /dia 24/11)"},
                             {"command": "meses", "description": "Meses cargados"},
                             {"command": "avisos", "description": "Activar/desactivar aviso de planilla nueva"},
+                            {"command": "subir", "description": "Cómo cargar la planilla desde Telegram"},
                             {"command": "ayuda", "description": "Cómo usar el bot"},
                             {"command": "id", "description": "Ver el id de este chat"},
                         ]})
@@ -494,7 +598,8 @@ class TelegramBot:
                 backoff = min(backoff * 2, 60)
 
 
-def start_bot(data_file: Path, data_dir: Path) -> TelegramBot | None:
+def start_bot(data_file: Path, data_dir: Path,
+              ingest: Callable[[Path, str, str], dict] | None = None) -> TelegramBot | None:
     token = env("TELEGRAM_BOT_TOKEN")
     if not token:
         return None
@@ -502,6 +607,7 @@ def start_bot(data_file: Path, data_dir: Path) -> TelegramBot | None:
         print("[telegram] OJO: el token no tiene el formato 123456789:AAxxxx. Revisá TELEGRAM_BOT_TOKEN.", flush=True)
     bot = TelegramBot(token, Ventas(data_file), parse_ids(env("TELEGRAM_ALLOWED_CHATS")),
                       parse_ids(env("TELEGRAM_NOTIFY_CHATS")), data_dir / "telegram-avisos.json",
-                      log=lambda m: print(m, flush=True))
+                      log=lambda m: print(m, flush=True), upload_chats=parse_ids(env("TELEGRAM_UPLOAD_CHATS")),
+                      ingest=ingest, data_dir=data_dir)
     threading.Thread(target=bot.run, name="telegram-bot", daemon=True).start()
     return bot
