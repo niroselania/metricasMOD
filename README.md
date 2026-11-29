@@ -1,4 +1,20 @@
-# Ventas · Centro de control (v3.1.0)
+# Ventas · Centro de control (v3.2.0)
+
+## Novedades v3.2.0
+- **Vista anual (año fiscal mayo–abril, ej. FY27 = may 2026 – abr 2027)** debajo del gráfico mensual: lo mismo que la
+  vista del mes pero mes a mes, comparando contra **Budget** y **FCT**.
+  - Tarjetas: venta acumulada del año, % vs Budget a la fecha, % vs FCT a la fecha (en $ y U) y cierre estimado
+    (meses cerrados + mes en curso proyectado + FCT de los meses que faltan) contra Budget y FCT anual.
+  - Gráfico: acumulado real vs curvas acumuladas de Budget y FCT, proyección al cierre del año y venta de cada mes
+    con su marca de Budget (violeta) y FCT (ámbar).
+  - Alcance anual por canal: venta del año sobre Budget anual, con marca blanca = Budget a la fecha.
+- **Budget**: se lee de la hoja resumen de cada mes (filas "TOTAL - <CANAL>"), de las columnas cuyo encabezado empieza
+  con BUDGET, BGT, PPTO o PRESUPUESTO; si además dice "(U)" o "UNID" son unidades (ej. `BUDGET ($)` y `BUDGET (U)`).
+- Las hojas resumen de meses **sin ventas todavía** (ej. DIC a ABR) también se leen, para tener el plan completo del año.
+- Alertas por canal debajo de los círculos, con mensaje para todos los canales; nuevo orden de círculos.
+
+Para actualizar: reemplazá `index.html`, `ventas_processor.py`, `server.py`, `docker-compose.yml` y `README.md` y hacé
+**Pull and redeploy**. Después volvé a subir la planilla para que se carguen el Budget y el plan anual.
 
 ## Novedades v3.1.0
 Solo cambia `index.html` (más `server.py` y `docker-compose.yml` por el número de versión). El login, los
