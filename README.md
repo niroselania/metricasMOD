@@ -1,4 +1,7 @@
-# Ventas · Centro de control (v3.0.2)
+# Ventas · Centro de control (v3.0.3)
+
+## Novedades v3.0.3
+- Orden de los anillos: Alcance ($), Alcance (U), Alcance Días, FCT (U).
 
 ## Novedades v3.0.2
 - FCT (U): porcentaje de cada canal sobre el anillo y en la leyenda.

@@ -290,13 +290,13 @@ function render(){
  $("donuts").innerHTML=`
  <div class="glass dcard lift"><h3>Alcance ($)</h3>${ring(a.alc,colorOf(a.alc,D.ratio),pct(a.alc),"de FCT ($)",200,18,D.ratio)}
   <div class="dfoot">Venta <b>${short(a.venta)}</b> · FCT <b>${short(a.fct)}</b></div><span class="badge ${s$[0]}">${s$[1]}</span></div>
+ <div class="glass dcard lift"><h3>Alcance (U)</h3>${ring(a.alcU,colorOf(a.alcU,D.ratio),pct(a.alcU),"de FCT (U)",200,18,D.ratio)}
+  <div class="dfoot">Unidades <b>${nf0.format(a.u)}</b> · FCT <b>${nf0.format(a.fctU)}</b></div><span class="badge ${sU[0]}">${sU[1]}</span></div>
  <div class="glass dcard lift"><h3>Alcance Días</h3>${ring(D.ratio,"url(#gAcc)",pct(D.ratio),"del mes transcurrido")}
   <div class="dfoot">Día <b>${D.day}</b> de <b>${DATA.days}</b> · faltan <b>${DATA.days-D.day}</b> días</div><span class="badge ok" style="color:#ffb08a;background:rgba(255,106,61,.16);border-color:rgba(255,138,90,.45)">Referencia de ritmo</span></div>
  <div class="glass dcard lift"><h3>FCT (U)</h3>${segRing(fctSegs,nf0.format(a.fctU),"unidades objetivo")}
   <div class="dfoot">${sel==="TOTAL"||sel==="RETAIL"?"Reparto por canal":"Vendidas vs pendientes"} · faltan <b>${nf0.format(Math.max(0,a.fctU-a.u))}</b> U</div>
-  <div class="legend" style="justify-content:center;margin-top:8px">${(()=>{const t=fctSegs.reduce((q,x)=>q+x.v,0)||1;return fctSegs.map(x=>`<span style="--c:${x.c}">${esc(x.n)} <b class="lp">${pct(x.v/t)}</b></span>`).join("")})()}</div></div>
- <div class="glass dcard lift"><h3>Alcance (U)</h3>${ring(a.alcU,colorOf(a.alcU,D.ratio),pct(a.alcU),"de FCT (U)",200,18,D.ratio)}
-  <div class="dfoot">Unidades <b>${nf0.format(a.u)}</b> · FCT <b>${nf0.format(a.fctU)}</b></div><span class="badge ${sU[0]}">${sU[1]}</span></div>`;
+  <div class="legend" style="justify-content:center;margin-top:8px">${(()=>{const t=fctSegs.reduce((q,x)=>q+x.v,0)||1;return fctSegs.map(x=>`<span style="--c:${x.c}">${esc(x.n)} <b class="lp">${pct(x.v/t)}</b></span>`).join("")})()}</div></div>`;
  const k=[["Monto de venta ($)",short(a.venta)],["Unidades",nf0.format(a.u)],["FCT ($)",short(a.fct)],["Tickets",nf0.format(a.tk)],
   ["Precio promedio",a.u?money(a.venta/a.u):"–"],["Ticket promedio",a.tk&&sel!=="MAYORISTA"?money(a.venta/a.tk):"–"]];
  $("kpis").innerHTML=k.map(x=>`<div class="glass kpi lift"><div class="k">${x[0]}</div><div class="v">${x[1]}</div></div>`).join("");
