@@ -29,7 +29,7 @@ from auth import Auth
 
 TELEGRAM_BOT = None
 
-VERSION = "3.2.0"
+VERSION = "3.0.2"
 APP_DIR = Path(os.environ.get("APP_DIR", "/app"))
 DATA_DIR = Path(os.environ.get("DATA_DIR", "/data"))
 HISTORY_DIR = DATA_DIR / "history"
@@ -218,12 +218,8 @@ class Handler(BaseHTTPRequestHandler):
                     mes.setdefault("archivo", previo.get("archivo", ""))
                     mes.setdefault("actualizado", previo.get("actualizado", ""))
                 meses.update(nuevo["meses"])
-                # Plan anual (FCT y Budget por mes): lo nuevo reemplaza, el resto se conserva.
-                plan = dict(previo.get("plan", {}))
-                plan.update(nuevo.get("plan", {}))
                 payload = {"archivo": nuevo["archivo"], "actualizado": nuevo["actualizado"],
-                           "mesesActualizados": sorted(nuevo["meses"]), "meses": dict(sorted(meses.items())),
-                           "plan": dict(sorted(plan.items()))}
+                           "mesesActualizados": sorted(nuevo["meses"]), "meses": dict(sorted(meses.items()))}
                 write_json_atomic(DATA_FILE, payload)
                 hid = time.strftime("%Y%m%d-%H%M%S")
                 write_json_atomic(HISTORY_DIR / f"{hid}.json", payload)

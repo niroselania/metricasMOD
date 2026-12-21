@@ -1,45 +1,7 @@
-# Ventas · Centro de control (v3.2.0)
+# Ventas · Centro de control (v3.0.2)
 
-## Novedades v3.2.0
-- **Vista anual (año fiscal mayo–abril, ej. FY27 = may 2026 – abr 2027)** debajo del gráfico mensual: lo mismo que la
-  vista del mes pero mes a mes, comparando contra **Budget** y **FCT**.
-  - Tarjetas: venta acumulada del año, % vs Budget a la fecha, % vs FCT a la fecha (en $ y U) y cierre estimado
-    (meses cerrados + mes en curso proyectado + FCT de los meses que faltan) contra Budget y FCT anual.
-  - Gráfico: acumulado real vs curvas acumuladas de Budget y FCT, proyección al cierre del año y venta de cada mes
-    con su marca de Budget (violeta) y FCT (ámbar).
-  - Alcance anual por canal: venta del año sobre Budget anual, con marca blanca = Budget a la fecha.
-- **Budget**: se lee de la hoja resumen de cada mes (filas "TOTAL - <CANAL>"), de las columnas cuyo encabezado empieza
-  con BUDGET, BGT, PPTO o PRESUPUESTO; si además dice "(U)" o "UNID" son unidades (ej. `BUDGET ($)` y `BUDGET (U)`).
-- Las hojas resumen de meses **sin ventas todavía** (ej. DIC a ABR) también se leen, para tener el plan completo del año.
-- Alertas por canal debajo de los círculos, con mensaje para todos los canales; nuevo orden de círculos.
-
-Para actualizar: reemplazá `index.html`, `ventas_processor.py`, `server.py`, `docker-compose.yml` y `README.md` y hacé
-**Pull and redeploy**. Después volvé a subir la planilla para que se carguen el Budget y el plan anual.
-
-## Novedades v3.1.0
-Solo cambia `index.html` (más `server.py` y `docker-compose.yml` por el número de versión). El login, los
-usuarios, los canales extra y el bot de Telegram siguen igual.
-- **Proyección de cierre** por canal y total, con aviso de poca confiabilidad (ej. Mayorista: pocos pedidos grandes).
-- **Necesario por día hábil** para llegar al FCT, comparado con el ritmo actual.
-- **Alcance Días por días hábiles**: Mayorista de lunes a viernes; en los demás canales se descuentan los días de la
-  semana en que no vendió nunca en el mes (ej. domingos de Retiro). Las marcas de "esperado" de las donas y barras usan esto.
-- **Fecha de referencia = último día con ventas de la planilla** (no el reloj del navegador) y aviso si los datos
-  del mes tienen más de 36 horas.
-- **Comparativos a igual día** contra el mes anterior y el mismo mes del año anterior (salen solos si esos meses
-  están cargados), y variación en la tabla de canales.
-- **Alertas** arriba (necesita X veces el ritmo, proyecta bajo el FCT, sin ventas hace N días hábiles, ya alcanzó el FCT).
-- Mix de venta por canal, ticket y unidades por ticket **sin Mayorista** (Mayorista muestra pedidos y pedido promedio),
-  mejor y peor día, patrón por día de la semana.
-- Top líneas con % del total y variación de mix contra el mes anterior; FALLADO, Sin línea, CORPORATE y montos
-  negativos van aparte como "Ajustes y devoluciones". Botón "Ver todas".
-- Gráfico en dos paneles (acumulado con proyección arriba, venta diaria abajo) y barras por canal con marca de esperado
-  en lugar de las mini-donas.
-- Montos como "$ 1.042 M" (antes "MM"). Mejor lectura en celular (tabla con scroll, gráfico a ancho real),
-  tooltips con toque y teclado, foco visible.
-
-Para actualizar: reemplazá `index.html`, `server.py`, `docker-compose.yml` y `README.md` en GitHub y hacé **Pull and
-redeploy**. Los datos y usuarios se conservan.
-
+## Novedades v3.0.2
+- FCT (U): porcentaje de cada canal sobre el anillo y en la leyenda.
 
 ## Novedades v3.0.1
 - Paleta azul noche: mejor contraste en porcentajes, etiquetas de estado y textos sobre las tarjetas de vidrio.
